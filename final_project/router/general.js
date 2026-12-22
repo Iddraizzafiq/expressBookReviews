@@ -1,43 +1,60 @@
-const express = require('express');
-let books = require("./booksdb.js");
-let isValid = require("./auth_users.js").isValid;
-let users = require("./auth_users.js").users;
-const public_users = express.Router();
+const axios = require('axios');
+const public_users = require('express').Router();
+const books = require('./booksdb');
 
+// Separate source route keeps the Axios calls from calling themselves.
+public_users.get('/catalog', (req, res) => res.json(books));
+const catalog = 'http://127.0.0.1:5000/catalog';
+const options = {timeout: 3000, proxy: false};
+const missing = res => res.status(404).json({message: 'No matching books'});
+const failed = res => res.status(502).json({message: 'Could not retrieve catalog'});
 
-public_users.post("/register", (req,res) => {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+public_users.get('/', async (req, res) => {
+  try {
+    const {data} = await axios.get(catalog, options);
+    if (!Object.keys(data).length) return missing(res);
+    res.json(data);
+  } catch (error) {
+    failed(res);
+  }
 });
 
-// Get the book list available in the shop
-public_users.get('/',function (req, res) {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+public_users.get('/isbn/:isbn', async (req, res) => {
+  try {
+    const {data} = await axios.get(catalog, options);
+    if (!Object.hasOwn(data, req.params.isbn)) return missing(res);
+    res.json(data[req.params.isbn]);
+  } catch (error) {
+    failed(res);
+  }
 });
 
-// Get book details based on ISBN
-public_users.get('/isbn/:isbn',function (req, res) {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
- });
-  
-// Get book details based on author
-public_users.get('/author/:author',function (req, res) {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+public_users.get('/author/:author', async (req, res) => {
+  try {
+    const {data} = await axios.get(catalog, options);
+    const author = req.params.author.trim().toLowerCase();
+    const matches = Object.entries(data).filter(([, book]) => book.author.toLowerCase() === author);
+    if (!matches.length) return missing(res);
+    res.json(Object.fromEntries(matches));
+  } catch (error) {
+    failed(res);
+  }
 });
 
-// Get all books based on title
-public_users.get('/title/:title',function (req, res) {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+public_users.get('/title/:title', async (req, res) => {
+  try {
+    const {data} = await axios.get(catalog, options);
+    const title = req.params.title.trim().toLowerCase();
+    const matches = Object.entries(data).filter(([, book]) => book.title.toLowerCase() === title);
+    if (!matches.length) return missing(res);
+    res.json(Object.fromEntries(matches));
+  } catch (error) {
+    failed(res);
+  }
 });
 
-//  Get book review
-public_users.get('/review/:isbn',function (req, res) {
-  //Write your code here
-  return res.status(300).json({message: "Yet to be implemented"});
+public_users.get('/review/:isbn', (req, res) => {
+  if (!Object.hasOwn(books, req.params.isbn)) return missing(res);
+  res.json(books[req.params.isbn].reviews);
 });
-
 module.exports.general = public_users;
